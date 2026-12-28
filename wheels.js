@@ -38,11 +38,73 @@ const makeWheel = (name, labels, palette = 'festival', duration = 4) => ({
   name,
   palette,
   duration,
+  rule: 'allow',
   items: labels.map(segment),
 });
 const byId = (wheels, id) => wheels.find((w) => w.id === id);
 const colour = (w, i) => PALETTES[w.palette][i % PALETTES[w.palette].length];
 const countLinks = (w) => w.items.filter((item) => item.next).length;
+
+const rules = {
+  allow: 'Allow repeats',
+  retry: 'Re-spin repeats',
+  remove: 'Remove winners',
+};
+const ruleHelp = {
+  allow: 'Every segment can win on every spin.',
+  retry:
+    'Winners stay on the wheel, dimmed. Landing on one again triggers a new spin for an unused segment.',
+  remove: 'Winners leave the wheel. Remaining segments expand until you restore the wheel.',
+};
+const remaining = (w) => w.items.reduce((n, s) => n + (s.used ? 0 : 1), 0);
+const onWheel = (w) => [...w.items.keys()].filter((i) => w.rule !== 'remove' || !w.items[i].used);
+function resetWheel(w) {
+  for (const item of w.items) delete item.used;
+}
+function changeRule(w, rule) {
+  if (rule === 'allow') resetWheel(w);
+  w.rule = rule;
+}
+
+// Choose a slot on the visible wheel. A retry is uniform over eligible slots,
+// so even one remaining result in 1,000 only needs one additional animation.
+async function drawResult(w, animate, onRepeat, random = Math.random) {
+  if (!remaining(w)) return null;
+  const slots = onWheel(w);
+  const pick = (indices) => indices[Math.floor(random() * indices.length)];
+  let index = pick(slots);
+  await animate(slots, index);
+  if (w.items[index].used) {
+    await onRepeat(w.items[index]);
+    index = pick(slots.filter((i) => !w.items[i].used));
+    await animate(slots, index);
+  }
+  if (w.rule !== 'allow') w.items[index].used = true;
+  return index;
+}
+
+// Different paths can play together. Only draws from the same finite pool
+// queue behind one another, so a result can be claimed just once.
+const drawsInFlight = new WeakMap();
+async function takeTurn(w, draw, waiting) {
+  if (w.rule === 'allow') return draw();
+  const prior = drawsInFlight.get(w);
+  let unlock;
+  const gate = new Promise((resolve) => {
+    unlock = resolve;
+  });
+  drawsInFlight.set(w, gate);
+  try {
+    if (prior) {
+      waiting();
+      await prior;
+    }
+    return await draw();
+  } finally {
+    unlock();
+    if (drawsInFlight.get(w) === gate) drawsInFlight.delete(w);
+  }
+}
 
 function examples() {
   const plans = makeWheel('Weekend plans', [
@@ -123,13 +185,16 @@ function parseSet(data) {
       w.items.length > 1000
     )
       invalid('Invalid or duplicate wheel in this backup.');
+    const rule = w.rule === undefined ? 'allow' : w.rule;
+    if (typeof rule !== 'string' || !Object.hasOwn(rules, rule)) invalid('Unknown repeat rule.');
     ids.add(w.id);
     const items = w.items.map((s) => {
       if (!label(s?.text) || !(s.next === null || typeof s.next === 'string'))
         invalid('Invalid segment in this backup.');
-      return { text: s.text, next: s.next };
+      if (s.used !== undefined && typeof s.used !== 'boolean') invalid('Invalid result state.');
+      return { text: s.text, next: s.next, ...(s.used && rule !== 'allow' ? { used: true } : {}) };
     });
-    return { id: w.id, name: w.name, palette: w.palette, duration: w.duration, items };
+    return { id: w.id, name: w.name, palette: w.palette, duration: w.duration, rule, items };
   });
   // Topological check counts every link, including shared targets.
   const indegree = new Map(wheels.map((w) => [w.id, 0]));
@@ -171,6 +236,10 @@ async function journey(wheels, root, spin, land) {
     if (visited.has(w.id)) throw Error('Loop stopped.');
     visited.add(w.id);
     const index = await spin(w, steps);
+    if (index === null) {
+      steps.push({ name: w.name, text: 'No results left', color: '#8e90a1', stopped: true });
+      break;
+    }
     const item = w.items[index];
     steps.push({ name: w.name, text: item.text, color: colour(w, index) });
     const next = byId(wheels, item.next);

@@ -7,6 +7,8 @@ const esc = (value) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const paths = {
+  share:
+    'M9 12l7-5M9 13l7 4M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   plus: 'M12 5v14M5 12h14',
   x: 'M6 6l12 12M6 18L18 6',
   menu: 'M3 6h18M3 12h18M3 18h18',
@@ -96,13 +98,12 @@ function init() {
   try {
     const raw = localStorage.getItem(key);
     const data = raw ? JSON.parse(raw) : null;
-    wheels = raw ? parseSet(data) : examples();
+    wheels = raw ? parseSet(data) : [];
     active = byId(wheels, data?.active)?.id || wheels[0]?.id;
   } catch {
     storageBlocked = true;
-    wheels = examples();
-    active = wheels[0].id;
-    notify('Saved wheels unavailable. Using examples in memory.');
+    wheels = [];
+    notify('Saved wheels unavailable. Export new wheels to keep them.');
   }
   try {
     const log = JSON.parse(localStorage.getItem(historyKey) || '[]');
@@ -135,6 +136,9 @@ function init() {
   $('#new').onclick = () => configure();
   $('#history').onclick = openHistory;
   $('#files').onclick = manage;
+  $('#share').onclick = shareSet;
+  window.addEventListener('hashchange', receiveSet);
+  dialog.addEventListener('close', receiveSet);
   $('#file').onchange = importSet;
   $('#group').onclick = chooseGroup;
   $('#connections').onclick = () => {
@@ -165,6 +169,7 @@ function init() {
   });
   save();
   render();
+  receiveSet();
 }
 function drawer(open) {
   document.body.classList.toggle('drawer', open);
@@ -193,6 +198,8 @@ function render() {
   $('#single').setAttribute('aria-pressed', !grid);
   $('#grid').setAttribute('aria-pressed', grid);
   for (const id of ['single', 'grid', 'group', 'focus']) $('#' + id).disabled = !wheels.length;
+  document.body.classList.toggle('empty', !wheels.length);
+  $('#share').disabled = !wheels.length;
   if (!wheels.length) focus(false);
   renderList();
   renderStage();
@@ -204,7 +211,7 @@ function renderList() {
     .map(
       (w) => `
         <button data-wheel="${w.id}" class="entry ${active === w.id ? 'active' : ''}" title="${esc(w.name)}">
-        ${mini(w)}<span><b>${esc(w.name)}</b><small>${plural(w.items.length, 'segment')}</small></span>
+        ${mini(w)}<span><b>${esc(w.name)}</b><small>${w.rule === 'allow' ? plural(w.items.length, 'segment') : remaining(w) + ' of ' + w.items.length + ' left'}</small></span>
         ${countLinks(w) ? `<em title="${countLinks(w)} linked">${icon('link')}${countLinks(w)}</em>` : ''}</button>`,
     )
     .join('');
@@ -219,9 +226,17 @@ function heading(w) {
 function renderStage() {
   stage.className = grid ? 'cards' : 'solo';
   if (!current()) {
-    stage.innerHTML = `<div class="blank"><img src="apple-touch-icon.png" alt=""><h2>Create your first wheel</h2>${button('create', 'New wheel', 'plus', 'primary')}${button('sample', 'Load example wheels', '', 'quiet')}</div>`;
+    stage.innerHTML = `<div class="blank">
+      <img src="apple-touch-icon.png" alt="">
+      <h2>Create your first wheel</h2>
+      <p>Add your choices, then link any segment to another wheel.</p>
+      <div class="welcomeActions">${button('create', 'New wheel', 'plus', 'primary')}${button('openImport', 'Import JSON', 'upload')}</div>
+      <small>Try the demo under <b>Manage → Load demo</b>.</small></div>`;
     $('#create').onclick = () => configure();
-    $('#sample').onclick = () => replaceSet(examples());
+    $('#openImport').onclick = () => {
+      manage();
+      $('#file').click();
+    };
     return;
   }
   const visible = grid ? wheels : [current()];
@@ -243,9 +258,29 @@ function renderStage() {
     draw($('canvas', unit), w, rotations.get(w));
     $('canvas', unit).style.transform = 'rotate(' + (rotations.get(w) || 0) + 'deg)';
     $('.settings', unit).onclick = () => configure(w);
-    $('.wheel', unit).onclick = $('.spin', unit).onclick = () => start([w]);
+    const spin = $('.spin', unit),
+      wheel = $('.wheel', unit);
+    if (!remaining(w)) {
+      spin.innerHTML = icon('rotate') + 'Restore wheel';
+      wheel.setAttribute('aria-label', 'Restore wheel');
+      wheel.onclick = spin.onclick = () => restore([w]);
+    } else wheel.onclick = spin.onclick = () => start([w]);
     if (grid) $('.editSegments', unit).onclick = () => show(w.id);
   });
+}
+function restore(list) {
+  for (const w of list) {
+    resetWheel(w);
+    rotations.delete(w);
+  }
+  save();
+  render();
+  notify(list.length === 1 ? 'Restored ' + list[0].name : 'All wheels restored');
+}
+function ruleOptions(value) {
+  return Object.entries(rules)
+    .map(([k, v]) => `<option value="${k}" ${k === value ? 'selected' : ''}>${v}</option>`)
+    .join('');
 }
 function options(w, blocked, chosen, create = true) {
   return (
@@ -274,9 +309,9 @@ function renderEditor() {
         <div id="rows">${w.items
           .map(
             (s, i) => `
-            <div class="row" data-index="${i}">
+            <div class="row ${s.used ? 'used' : ''}" data-index="${i}">
                 ${selecting ? `<input type="checkbox" aria-label="Select segment ${i + 1}" ${selected.has(i) ? 'checked' : ''}>` : `<span class="dot" style="background:${colour(w, i)}"></span>`}
-                <input class="label" aria-label="Segment ${i + 1}" title="${esc(s.text)}" value="${esc(s.text)}">
+                <input class="label" aria-label="Segment ${i + 1}" title="${esc(s.text)}${s.used ? (w.rule === 'remove' ? ' (removed until restored)' : ' (already won)') : ''}" value="${esc(s.text)}">
                 <label class="pick ${s.next ? 'linked' : ''}"><select aria-label="Subwheel for segment ${i + 1}" title="${esc(byId(wheels, s.next)?.name || 'Stop here')}">${options(w, blocked, s.next)}</select>${icon('down')}</label>
                 <button class="icon remove" aria-label="Remove segment ${i + 1}" title="Remove segment" ${w.items.length === 1 ? 'disabled' : ''}>${icon('x')}</button>
             </div>`,
@@ -291,6 +326,14 @@ function renderEditor() {
             ${button('add', 'Segment', 'plus')}${button('select', 'Link multiple', 'link')}`
         }
         </div>
+        <div class="playRules">
+           <div class="between"><label for="repeat">After a win</label><small>${remaining(w)} / ${w.items.length} left</small></div>
+           <div class="assign">
+             <select id="repeat" aria-label="After a win">${ruleOptions(w.rule)}</select>
+             <button id="restore" title="Restore all results on this wheel" ${remaining(w) === w.items.length ? 'disabled' : ''}>${icon('rotate')}Restore</button>
+           </div>
+           <small>${ruleHelp[w.rule]}</small>
+        </div>
         <div class="appearance">
             <button id="palette"><i class="swatch">${swatch(w.palette)}</i>${paletteNames[w.palette]}${icon('down')}</button>
             <button id="duration">${icon('timer')}${w.duration}s${icon('down')}</button>
@@ -301,6 +344,13 @@ function renderEditor() {
       `<p>Each segment can spin one more wheel automatically. Choose an existing wheel or create a new one in its dropdown. Choose <b>None</b> to stop there.</p><p>Use <b>Link multiple</b> to give several segments the same subwheel. Each subwheel can have its own links. Wheels that would cause a loop are disabled.</p><p>Choose any wheel in My wheels to edit or spin it directly. Use Group spin to run independent paths together.</p>`,
     );
   $('#bulk').onclick = () => bulk(w);
+  $('#repeat').onchange = (e) => {
+    changeRule(w, e.target.value);
+    rotations.delete(w);
+    save();
+    render();
+  };
+  $('#restore').onclick = () => restore([w]);
   $('#palette').onclick = () => configure(w, null, 'paletteSelect');
   $('#duration').onclick = () => configure(w, null, 'seconds');
   $('#rows').onchange = (e) => {
@@ -387,7 +437,7 @@ function commitRows() {
   rotations.delete(current());
   save();
   renderList();
-  refreshDrawing(current());
+  renderStage();
   editKeepScroll();
 }
 function refreshDrawing(w) {
@@ -460,9 +510,14 @@ function configure(w = null, indices = null, field = 'name') {
           .join('')}</select>
         <span id="preview" class="swatch">${swatch(palette)}</span></label>
         <label>Spin time <b id="time">${seconds}s</b><input type="range" id="seconds" min="1" max="10" step=".5" value="${seconds}"></label></div>
+        <label>After a win<select id="rule">${ruleOptions(w?.rule || 'allow')}</select>
+        <small id="ruleNote"></small></label>
         ${w ? `<div class="between">${button('duplicate', 'Duplicate', 'copy', 'quiet')}${button('delete', 'Delete wheel', 'trash', 'danger quiet')}</div>` : ''}`,
     cancel() + confirmButton(w ? 'Save' : indices ? 'Create & link' : 'Create wheel'),
   );
+  const rule = $('#rule');
+  rule.onchange = () => ($('#ruleNote').textContent = ruleHelp[rule.value]);
+  rule.onchange();
   $('#paletteSelect').onchange = (e) => ($('#preview').innerHTML = swatch(e.target.value));
   $('#seconds').oninput = (e) => ($('#time').textContent = e.target.value + 's');
   $('#confirm').onclick = () => {
@@ -475,9 +530,12 @@ function configure(w = null, indices = null, field = 'name') {
       duration = Number($('#seconds').value);
     if (w) {
       Object.assign(w, { name, palette, duration });
+      if (w.rule !== rule.value) rotations.delete(w);
+      changeRule(w, rule.value);
     } else {
       if (!validLines()) return;
       const created = makeWheel(name, labels(), palette, duration);
+      changeRule(created, rule.value);
       wheels.push(created);
       if (indices) {
         for (const i of indices) parent.items[i].next = created.id;
@@ -515,6 +573,7 @@ function configure(w = null, indices = null, field = 'name') {
       const copy = structuredClone(w);
       copy.name = uniqueName(w.name + ' copy');
       copy.id = uid();
+      resetWheel(copy);
       wheels.push(copy);
       dialog.close();
       show(copy.id);
@@ -534,7 +593,7 @@ function bulk(w) {
     'Edit segment list',
     linesField(w.items.map((s) => s.text)) +
       `
-        <p>Links follow unchanged labels in order. To keep a link when renaming a label, edit its row directly.</p><div id="report"></div>`,
+        <p>Links and played status follow unchanged labels in order. To keep a link when renaming a label, edit its row directly.</p><div id="report"></div>`,
     cancel() + confirmButton('Apply list'),
   );
   function update() {
@@ -561,21 +620,32 @@ function manage() {
     'Manage wheels',
     `
         <p>Export all wheels and their links to a JSON file. Spin history stays on this device.</p>
-        <div class="toolList">${button('export', 'Export wheels', 'download')}${button('import', 'Import wheels', 'upload')}
-        ${button('example', 'Load example wheels', 'circle')}${button('clear', 'Clear wheels', 'trash', 'danger')}</div>`,
+        <div class="toolList">${button('shareMenu', 'Share wheel set', 'share')}${button('export', 'Export wheels', 'download')}${button('import', 'Import wheels', 'upload')}
+        ${button('restoreAll', 'Restore all wheels', 'rotate')}${button('example', 'Load demo', 'circle')}${button('clear', 'Clear wheels', 'trash', 'danger')}</div>`,
   );
-  $('#export').onclick = () => {
-    const a = document.createElement('a');
-    a.download = 'WheelSpinner.json';
-    a.href = URL.createObjectURL(
-      new Blob([JSON.stringify(backup(), null, 2)], { type: 'application/json' }),
+  $('#export').onclick = exportSet;
+  $('#shareMenu').disabled = !wheels.length;
+  $('#shareMenu').onclick = shareSet;
+  $('#restoreAll').disabled = !wheels.some((w) => w.items.some((s) => s.used));
+  $('#restoreAll').onclick = () =>
+    ask(
+      'Restore all wheels?',
+      'All winners will be available again. Your wheel settings and spin history will stay the same.',
+      () => restore(wheels),
+      'Restore all',
     );
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  };
   $('#import').onclick = () => $('#file').click();
   $('#example').onclick = () => replaceSet(examples());
   $('#clear').onclick = () => replaceSet([]);
+}
+function exportSet() {
+  const a = document.createElement('a');
+  a.download = 'WheelSpinner.json';
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(backup(), null, 2)], { type: 'application/json' }),
+  );
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 function replaceSet(next, id) {
   const apply = () => {
@@ -647,7 +717,7 @@ function connections() {
 function chooseGroup() {
   modal(
     'Group spin',
-    `<p>Choose starting wheels to spin together. Each follows its own subwheels, even if they share one.</p>
+    `<p>Choose starting wheels to spin together. Shared subwheels use the same remaining results across all paths.</p>
         ${wheels.map((w) => `<label class="choice"><input type="checkbox" value="${w.id}" ${(group.size ? group.has(w.id) : w === current()) ? 'checked' : ''}>${mini(w)}${esc(w.name)}</label>`).join('')}`,
     cancel() + confirmButton('Spin group'),
   );
@@ -691,11 +761,11 @@ function openHistory() {
       );
 }
 
-function spinAnimation(canvas, w, controller) {
-  const index = Math.floor(Math.random() * w.items.length);
+function spinAnimation(canvas, w, controller, slots, choice) {
+  const index = slots.indexOf(choice);
   const turns = 4 + Math.floor(Math.random() * 3);
   const initial = rotations.get(w) || 0;
-  const target = (-360 * index) / w.items.length;
+  const target = (-360 * index) / slots.length;
   const degrees = 360 * turns + target;
   return new Promise((resolve) => {
     const start = performance.now();
@@ -725,23 +795,59 @@ async function runUnit(unit, root) {
     root,
     async (w, steps) => {
       unit.innerHTML = `
-            <div class="wheelTitle"><h2>${esc(w.name)}</h2></div>
-            ${face(w)}
-            <div class="actions"><button class="skip">${icon('skip')}Skip animation</button></div>
-            <div class="trail" aria-live="polite"></div>`;
-      const canvas = $('canvas', unit);
+        <div class="wheelTitle"><h2>${esc(w.name)}</h2></div>
+        ${face(w)}
+        <div class="actions"><button class="skip">${icon('skip')}Skip animation</button></div>
+        <div class="trail" aria-live="polite"></div>`;
+      const canvas = $('canvas', unit),
+        trail = $('.trail', unit);
+      const wheel = $('.wheel', unit),
+        skip = $('.skip', unit);
+      wheel.disabled = skip.disabled = true;
+      wheel.setAttribute('aria-label', 'Skip animation');
+      wheel.onclick = skip.onclick = () => (controller.skip = true);
+      const displayTrail = () => {
+        trail.textContent = steps.map((s) => s.text).join(' → ');
+        trail.scrollLeft = trail.scrollWidth;
+      };
+      displayTrail();
       draw(canvas, w, rotations.get(w));
-      const trail = $('.trail', unit);
-      trail.textContent = steps.map((s) => s.text).join(' → ');
-      trail.scrollLeft = trail.scrollWidth;
-      const skip = () => (controller.skip = true);
-      $('.wheel', unit).onclick = $('.skip', unit).onclick = skip;
-      $('.wheel', unit).setAttribute('aria-label', 'Skip animation');
-      return spinAnimation(canvas, w, controller);
+      return takeTurn(
+        w,
+        async () => {
+          if (!remaining(w)) {
+            draw(canvas, w);
+            $('.actions', unit).innerHTML = '<strong>No results left</strong>';
+            trail.textContent = 'Restore this wheel to play again.';
+            return null;
+          }
+          displayTrail();
+          const index = await drawResult(
+            w,
+            async (slots, i) => {
+              wheel.disabled = skip.disabled = false;
+              draw(canvas, w, rotations.get(w), slots);
+              await spinAnimation(canvas, w, controller, slots, i);
+              wheel.disabled = skip.disabled = true;
+              draw(canvas, w, rotations.get(w), slots);
+            },
+            async (item) => {
+              trail.textContent = item.text + ' already won · Spinning again';
+              await new Promise((done) => setTimeout(done, 650));
+            },
+          );
+          if (w.rule !== 'allow') {
+            save();
+            if (w.rule === 'remove') rotations.delete(w);
+          }
+          return index;
+        },
+        () => {
+          trail.textContent = 'Waiting for the other spin…';
+        },
+      );
     },
     async (w, steps, next) => {
-      $('.wheel', unit).disabled = true;
-      draw($('canvas', unit), w, rotations.get(w));
       $('.actions', unit).innerHTML = `<strong>${esc(steps.at(-1).text)}</strong>`;
       $('.trail', unit).textContent = next ? 'Next → ' + next.name : 'Complete';
       if (next) await new Promise((done) => setTimeout(done, 850));
@@ -750,6 +856,18 @@ async function runUnit(unit, root) {
 }
 async function start(roots) {
   if (running || !roots.length || dialog.open) return;
+  if (roots.every((w) => !remaining(w))) {
+    modal(
+      'No results left',
+      '<p>Restore the starting wheels to make all of their segments available again.</p>',
+      cancel() + confirmButton('Restore'),
+    );
+    $('#confirm').onclick = () => {
+      dialog.close();
+      restore(roots);
+    };
+    return;
+  }
   running = true;
   drawer(false);
   for (const element of $$('header,#library,#editor,.switch')) element.inert = true;
@@ -760,21 +878,37 @@ async function start(roots) {
   if (innerWidth < 1000) window.scrollTo(0, 0);
   try {
     const paths = await Promise.all($$('.unit').map((unit, i) => runUnit(unit, roots[i])));
+    const empty = wheels.filter(
+      (w) => !remaining(w) && paths.some((path) => path.some((step) => step.name === w.name)),
+    );
     historyLog.unshift({ time: Date.now(), paths });
     historyLog = historyLog.slice(0, 50);
     saveHistory();
     await new Promise((done) => setTimeout(done, 450));
     modal(
       paths.length > 1 ? 'Group results' : 'Spin result',
-      `<div id="results">${paths.map(pathHtml).join('')}</div>`,
+      `<div id="results">${paths.map(pathHtml).join('')}</div>
+        ${empty.map((w) => `<div class="out"><span>${esc(w.name)} · No results left</span><button data-reset="${w.id}">Restore</button></div>`).join('')}`,
       button('done', 'Done', '', 'quiet') + button('again', 'Spin again', 'rotate', 'primary'),
+    );
+    const syncAgain = () => ($('#again').disabled = roots.every((w) => !remaining(w)));
+    syncAgain();
+    $$('[data-reset]', dialog).forEach(
+      (b) =>
+        (b.onclick = () => {
+          restore([byId(wheels, b.dataset.reset)]);
+          b.disabled = true;
+          b.textContent = 'Restored';
+          $('span', b.parentElement).textContent = byId(wheels, b.dataset.reset).name;
+          syncAgain();
+        }),
     );
     $('#again').onclick = () => {
       dialog.close();
       start(roots);
     };
     $('#done').onclick = () => dialog.close();
-    celebrate();
+    if (paths.some((path) => path.some((step) => !step.stopped))) celebrate();
   } catch (error) {
     notify(error.message);
   } finally {

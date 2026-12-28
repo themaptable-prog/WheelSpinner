@@ -1200,3 +1200,238 @@ li:last-child b {
 .edge .mini {
   height: 19px;
 }
+
+/* Workspace before the first wheel is added. */
+.empty #workspace {
+  display: block;
+}
+.empty #library,
+.empty #editor,
+.empty .stageBar,
+.empty #share,
+.empty #menu {
+  display: none !important;
+}
+.empty main {
+  height: calc(100dvh - var(--head));
+}
+.empty #stage {
+  padding: 24px 16px;
+  background: radial-gradient(ellipse 380px 310px at 50% 42%, #6e55d627, transparent);
+}
+.blank {
+  text-align: center;
+  gap: 16px;
+}
+.blank img {
+  width: clamp(100px, 19dvh, 172px);
+  filter: drop-shadow(0 15px 25px #0007);
+  margin-bottom: 14px;
+}
+.blank h2 {
+  font-size: clamp(24px, 4vw, 38px);
+  letter-spacing: -1.2px;
+}
+.blank p,
+.blank small {
+  color: var(--muted);
+  font-size: 15px;
+}
+.blank p {
+  max-width: 350px;
+}
+.blank small {
+  font-size: 13px;
+}
+.blank small b {
+  color: #e4e4ed;
+}
+.welcomeActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 11px 0 5px;
+}
+.welcomeActions button {
+  min-height: 45px;
+  padding: 0 19px;
+}
+.appearance {
+  margin-top: 0;
+  padding-block: 13px;
+}
+.playRules {
+  margin-top: auto;
+  padding: 13px var(--pad);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.playRules label {
+  font-weight: 650;
+}
+.playRules .assign {
+  margin: 8px 0;
+}
+.playRules small,
+#ruleNote,
+.incoming small {
+  font-size: 12px;
+  color: var(--muted);
+  display: block;
+  font-weight: 400;
+}
+.playRules .between small {
+  color: var(--gold);
+}
+.playRules select {
+  padding-inline: 7px;
+}
+.playRules button {
+  padding: 0 10px;
+}
+.row.used .label {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.row.used .dot {
+  opacity: 0.3;
+}
+.row.used .pick {
+  opacity: 0.74;
+}
+.incoming {
+  margin: 15px 0;
+}
+.incoming > div,
+.out {
+  gap: 10px;
+  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.incoming small,
+.out button {
+  flex: none;
+  margin-left: auto;
+}
+.incoming .mini {
+  height: 28px;
+}
+.out {
+  font-size: 13px;
+}
+.out button {
+  color: var(--gold);
+}
+.content .include {
+  padding-inline: 0;
+  font-size: 13px;
+}
+.urlLabel {
+  margin-top: 14px;
+}
+#setUrl {
+  resize: none;
+  font-size: 13px;
+}
+#linkNote {
+  font-size: 13px;
+}
+@media (max-height: 820px) and (min-width: 761px) {
+  .playRules {
+    padding-block: 9px;
+  }
+  .playRules .assign {
+    margin: 5px 0;
+  }
+  .row {
+    min-height: 46px;
+  }
+  .editTools,
+  .appearance {
+    padding-block: 10px;
+  }
+  .sectionHead {
+    height: 58px;
+  }
+  .columns {
+    padding-bottom: 6px;
+  }
+}
+@media (max-height: 580px) and (min-width: 761px) {
+  #editor,
+  #library {
+    overflow-y: auto;
+  }
+  #rows,
+  #list {
+    min-height: 115px;
+  }
+}
+@media (max-width: 850px) {
+  .tools span,
+  .divider {
+    display: none;
+  }
+}
+@media (max-width: 470px) {
+  .tools button.quiet {
+    padding: 0 5px;
+  }
+  h1 img {
+    display: none;
+  }
+  header {
+    padding-inline: 7px;
+  }
+  .tools {
+    gap: 0;
+  }
+  #new {
+    padding: 0 7px;
+    margin-left: 2px;
+  }
+  .blank {
+    padding-inline: 0;
+  }
+  .welcomeActions button {
+    padding: 0 12px;
+  }
+  footer {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  footer button {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 384px) {
+  #new {
+    font-size: 0;
+    gap: 0;
+  }
+  .empty #new {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .tools button.quiet {
+    padding: 0 4px;
+  }
+  .playRules button {
+    padding: 0 6px;
+  }
+}
+#notice {
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .empty #files span {
+    display: inline;
+  }
+  .empty #new {
+    display: none;
+  }
+}

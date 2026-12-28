@@ -7,23 +7,33 @@ function contrast(c) {
     .map((v) => parseInt(v, 16));
   return r * 0.299 + g * 0.587 + b * 0.114 > 136 ? '#191720' : '#ffffff';
 }
-function draw(canvas, w, rotation = 0) {
+function draw(canvas, w, rotation = 0, slots = onWheel(w)) {
   const ctx = canvas.getContext('2d');
   const size = canvas.closest('.cards') ? 900 : 1600;
   canvas.width = canvas.height = size;
   ctx.translate(size / 2, size / 2);
   ctx.scale(size / 800, size / 800);
-  const n = w.items.length,
-    arc = TAU / n;
+  const n = slots.length,
+    arc = TAU / (n || 1);
+  if (!n) {
+    ctx.fillStyle = '#262731';
+    ctx.fillRect(-400, -400, 800, 800);
+    ctx.font = 'bold 36px system-ui';
+    ctx.fillStyle = '#dddde6';
+    ctx.textAlign = 'center';
+    ctx.fillText('No results left', 0, -150);
+    return;
+  }
   ctx.rotate(-Math.PI / 2 - arc / 2);
   const font = Math.min(31, Math.floor(1080 / n));
   for (let i = 0; i < n; i++) {
-    const s = w.items[i];
+    const index = slots[i],
+      s = w.items[index];
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, 400, 0, arc);
     ctx.closePath();
-    ctx.fillStyle = colour(w, i);
+    ctx.fillStyle = s.used ? '#3a3b47' : colour(w, index);
     ctx.fill();
     if (n > 1 && n <= 120) {
       ctx.lineWidth = Math.min(3, 115 / n);
@@ -35,7 +45,7 @@ function draw(canvas, w, rotation = 0) {
     if (font >= 11) {
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
-      ctx.fillStyle = contrast(colour(w, i));
+      ctx.fillStyle = s.used ? '#b4b6c2' : contrast(colour(w, index));
       ctx.font = `700 ${font}px "DM Sans", system-ui, sans-serif`;
       const label = Array.from(s.text.slice(0, 100));
       let value = label.join('');
@@ -49,7 +59,14 @@ function draw(canvas, w, rotation = 0) {
       if (left) ctx.rotate(Math.PI);
       ctx.fillText(value, 0, 1);
       ctx.restore();
-      if (s.next) {
+      if (s.used) {
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(200 - ctx.measureText(value).width / 2, 0);
+        ctx.lineTo(222 + ctx.measureText(value).width / 2, 0);
+        ctx.stroke();
+      } else if (s.next) {
         ctx.save();
         ctx.translate(338, 0);
         ctx.rotate(-Math.PI / 4);
@@ -96,11 +113,19 @@ function face(w) {
         </button>`;
 }
 function mini(w) {
-  const n = w.items.length,
+  const slots = onWheel(w);
+  if (!slots.length) return '<i class="mini" style="background:#484956"></i>';
+  const n = slots.length,
     shown = Math.min(n, 16);
   const stops = Array.from(
     { length: shown },
-    (_, i) => colour(w, i) + ' ' + (i / shown) * 100 + '% ' + ((i + 1) / shown) * 100 + '%',
+    (_, i) =>
+      (w.items[slots[i]].used ? '#3a3b47' : colour(w, slots[i])) +
+      ' ' +
+      (i / shown) * 100 +
+      '% ' +
+      ((i + 1) / shown) * 100 +
+      '%',
   );
   return `<i class="mini" style="background:conic-gradient(from -22deg,${stops.join(',')})"></i>`;
 }
