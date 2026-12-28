@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 40 40">
+<path transform="rotate(-90)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#ff7d72" stroke="#15151a" stroke-width="1.4"/>
+<path transform="rotate(-45)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#ffb367" stroke="#15151a" stroke-width="1.4"/>
+<path transform="rotate(0)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#ffe071" stroke="#15151a" stroke-width="1.4"/>
+<path transform="rotate(45)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#70dfad" stroke="#15151a" stroke-width="1.4"/>
+<path transform="rotate(90)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#63d8e6" stroke="#15151a" stroke-width="1.4"/>
+<path transform="rotate(135)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#82adff" stroke="#15151a" stroke-width="1.4"/>
+<path transform="rotate(180)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#b198fa" stroke="#15151a" stroke-width="1.4"/>
+<path transform="rotate(225)" d="M0 0L-7.27 -17.55 A19 19 0 0 1 7.27 -17.55Z" fill="#f397c6" stroke="#15151a" stroke-width="1.4"/>
+<circle r="6.2" fill="#15151a"/><circle r="2.7" fill="#fff"/></svg>

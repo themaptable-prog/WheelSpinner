@@ -1,691 +1,84 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wheel Spinner Selector Amzing Criterion Builder</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            background-color: #000;
-            color: #fff;
-            font-family: system-ui, -apple-system, sans-serif;
-            overflow-x: hidden;
-            margin: 0;
-            user-select: none;
-        }
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #111; }
-        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #555; }
-
-        @keyframes pulse-slow {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.08); }
-        }
-        .pulse-anim { animation: pulse-slow 3s infinite ease-in-out; }
-
-        @keyframes bannerSlide {
-            from { transform: translateY(-100%); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-        .banner-slide { animation: bannerSlide 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-
-        @keyframes wiggle {
-            0%, 100% { transform: rotate(0deg); }
-            25% { transform: rotate(-3deg); }
-            75% { transform: rotate(3deg); }
-        }
-        .wiggle-anim { animation: wiggle 0.4s ease-in-out; }
-
-        @keyframes waveUp {
-            0% { transform: translateY(100px) scale(0.8); opacity: 0; }
-            60% { transform: translateY(-20px) scale(1.05); opacity: 1; }
-            100% { transform: translateY(0) scale(1); opacity: 1; }
-        }
-        .wave-popup { animation: waveUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-
-        .canvas-container {
-            position: relative;
-            touch-action: none;
-        }
-    </style>
-</head>
-<body class="min-h-screen flex flex-col bg-black text-white relative">
-
-    <!-- Top Navigation / Header bar -->
-    <header class="flex justify-between items-center px-6 py-4 bg-zinc-900 border-b border-zinc-800 z-30">
-        <div class="flex items-center space-x-4">
-            <button id="sidebarToggle" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center space-x-2">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                <span>Wheel List</span>
-            </button>
-            <h1 class="text-lg md:text-xl font-bold tracking-wide bg-gradient-to-r from-purple-400 via-pink-500 to-yellow-400 bg-clip-text text-transparent">
-                Wheel Spinner Selector Amzing Criterion Builder
-            </h1>
-        </div>
-        <div class="flex items-center space-x-3">
-            <button id="addGroupBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition shadow-lg shadow-indigo-600/30">
-                + New Wheel
-            </button>
-        </div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101116" />
+    <title>WheelSpinner</title>
+    <link rel="icon" href="favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256" />
+    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <meta property="og:title" content="WheelSpinner" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://themaptable-prog.github.io/WheelSpinner/WheelSpinner.png" />
+    <meta property="og:image:width" content="724" />
+    <meta property="og:image:height" content="2172" />
+    <meta property="og:image:alt" content="WheelSpinner with three colourful prize wheels linked by a golden trail." />
+    <link rel="stylesheet" href="style.css" />
+    <script src="wheels.js" defer></script>
+    <script src="draw.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <button class="icon mobile" id="menu" aria-label="My wheels" data-icon="menu"></button>
+      <h1><img src="favicon.png" alt="" />WheelSpinner</h1>
+      <div class="tools">
+        <button id="history" class="quiet" data-icon="clock" aria-label="History">
+          <span>History</span>
+        </button>
+        <button
+          id="files"
+          class="quiet"
+          data-icon="folder"
+          aria-label="Manage wheels, import and export"
+        >
+          <span>Manage</span>
+        </button>
+        <i class="divider"></i>
+        <button id="new" class="primary" data-icon="plus">New wheel</button>
+      </div>
     </header>
-
-    <div class="flex flex-1 relative overflow-hidden">
-        <!-- Collapsible Wheel List Sidebar -->
-        <aside id="sidebar" class="w-80 bg-zinc-950 border-r border-zinc-800 flex flex-col transition-all duration-300 z-20 absolute md:relative inset-y-0 left-0 -translate-x-full md:translate-x-0">
-            <div class="p-4 border-b border-zinc-800 flex justify-between items-center">
-                <h2 class="font-bold text-sm tracking-wider uppercase text-zinc-400">Current Wheels</h2>
-                <span id="wheelCountBadge" class="bg-zinc-800 text-xs px-2 py-0.5 rounded-full text-zinc-300">0</span>
-            </div>
-            <div id="sidebarWheelList" class="flex-1 overflow-y-auto p-3 space-y-2">
-                <!-- Dynamically populated wheel list items -->
-            </div>
-            <div class="p-4 border-t border-zinc-800">
-                <button id="sidebarAddWheel" class="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-sm font-medium transition text-center text-zinc-200">
-                    + Add Wheel
-                </button>
-            </div>
-        </aside>
-
-        <!-- Main Workspace Area -->
-        <main class="flex-1 flex flex-col items-center justify-center p-6 relative overflow-y-auto">
-            <!-- Initial State / Empty Screen -->
-            <div id="initialView" class="flex flex-col items-center justify-center space-y-6 text-center cursor-pointer py-20">
-                <div id="initialClickCircle" class="w-64 h-64 rounded-full border-4 border-dashed border-zinc-700 flex items-center justify-center pulse-anim bg-zinc-950/50 shadow-2xl shadow-purple-500/10">
-                    <span class="text-2xl font-bold tracking-widest text-zinc-300">CLICK ME</span>
-                </div>
-                <p class="text-zinc-500 text-sm">Click anywhere or the circle to create your first amazing wheel!</p>
-            </div>
-
-            <!-- Wheels Grid Container -->
-            <div id="wheelsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 w-full max-w-7xl mx-auto py-6 hidden">
-                <!-- Dynamically injected wheel cards -->
-            </div>
-        </main>
-    </div>
-
-    <!-- Modal / Creation & Editor Overlay -->
-    <div id="modalOverlay" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-zinc-900 border border-zinc-800 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
-            <div class="px-6 py-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
-                <h3 id="modalTitle" class="font-bold text-lg text-zinc-100">Configure Wheel</h3>
-                <button id="modalCloseBtn" class="text-zinc-400 hover:text-white p-1 rounded-lg">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            <div class="p-6 overflow-y-auto space-y-6 flex-1">
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-zinc-400 mb-2">Wheel Name (Optional)</label>
-                    <input type="text" id="wheelNameInput" placeholder="e.g. Lunch Options, Weekend Chores..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500 transition">
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold uppercase text-zinc-400 mb-2">Color Palette</label>
-                        <select id="colorPaletteSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500 transition">
-                            <option value="rainbow">Rainbow</option>
-                            <option value="pastel">Pastel</option>
-                            <option value="bright">Bright</option>
-                            <option value="sparkely">Sparkely</option>
-                            <option value="shiny">Shiny</option>
-                            <option value="normal">Normal</option>
-                            <option value="dark">Dark</option>
-                            <option value="light">Light</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold uppercase text-zinc-400 mb-2">Spin Duration (<span id="durationVal">4</span>s)</label>
-                        <input type="range" id="spinDurationInput" min="1" max="10" step="0.5" value="4" class="w-full accent-indigo-500 mt-3">
-                    </div>
-                </div>
-
-                <div>
-                    <div class="flex justify-between items-center mb-2">
-                        <label class="block text-xs font-semibold uppercase text-zinc-400">Wheel Items (One per line, up to 1000)</label>
-                        <span id="itemCountBadge" class="text-xs text-zinc-500">0 items</span>
-                    </div>
-                    <div class="mt-3">
-                        <textarea id="rawItemsInput" rows="6" placeholder="Type items here (one per line)..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-white focus:outline-none focus:border-indigo-500 transition font-mono text-sm"></textarea>
-                    </div>
-                </div>
-            </div>
-            <div class="px-6 py-4 border-t border-zinc-800 bg-zinc-950 flex justify-between items-center">
-                <button id="deleteWheelBtn" class="bg-red-600/20 hover:bg-red-600/40 text-red-400 px-4 py-2 rounded-lg text-sm font-semibold transition hidden">
-                    Delete Wheel ✕
-                </button>
-                <div class="flex space-x-3 ml-auto">
-                    <button id="modalCancelBtn" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded-lg text-sm font-semibold transition">Cancel</button>
-                    <button id="modalSaveBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-lg shadow-indigo-600/30">Save Wheel</button>
-                </div>
-            </div>
+    <div id="workspace">
+      <button id="shade" aria-label="Close wheel list" hidden></button>
+      <aside id="library">
+        <div class="sectionHead">
+          <h2>My wheels <small id="number"></small></h2>
+          <button
+            class="icon mobile"
+            data-icon="x"
+            id="closeMenu"
+            aria-label="Close wheel list"
+          ></button>
         </div>
-    </div>
-
-    <!-- Delete Confirmation Modal -->
-    <div id="deleteConfirmModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl">
-            <h3 class="font-bold text-lg mb-2 text-white">Delete Wheel?</h3>
-            <p class="text-zinc-400 text-sm mb-6">Are you sure you want to delete this wheel? This cannot be undone.</p>
-            <div class="flex space-x-3 justify-center">
-                <button id="cancelDeleteBtn" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded-lg text-sm font-semibold transition">Cancel</button>
-                <button id="confirmDeleteBtn" class="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">Delete</button>
-            </div>
+        <div id="list"></div>
+        <div class="listFoot">
+          <button id="connections" data-icon="link">Wheel links</button>
+          <button id="group" data-icon="group">Group spin</button>
+          <div id="saved" role="status"></div>
         </div>
-    </div>
-
-    <!-- Results Popup (Waves up from bottom) -->
-    <div id="resultsPopup" class="fixed inset-x-0 bottom-6 flex justify-center z-50 pointer-events-none hidden">
-        <div class="bg-zinc-900/95 border border-zinc-700/80 backdrop-blur-md rounded-2xl px-8 py-6 shadow-2xl max-w-xl w-full mx-4 wave-popup pointer-events-auto text-center border-t-2 border-t-indigo-500">
-            <div class="text-xs font-bold uppercase tracking-widest text-indigo-400 mb-1">Spin Results</div>
-            <div id="resultsContent" class="space-y-3 my-3 max-h-60 overflow-y-auto">
-                <!-- Result items populated dynamically -->
-            </div>
-            <p class="text-xs text-zinc-500 mt-2">Click or touch anywhere to dismiss</p>
+      </aside>
+      <main>
+        <div class="stageBar">
+          <div class="switch">
+            <button id="single" data-icon="circle">Single</button>
+            <button id="grid" data-icon="grid">Grid</button>
+          </div>
+          <button
+            class="icon"
+            id="focus"
+            title="Focus mode"
+            aria-label="Focus mode"
+            data-icon="expand"
+          ></button>
         </div>
+        <div id="stage"></div>
+      </main>
+      <aside id="editor"></aside>
     </div>
-
-    <!-- Celebration Canvas Overlay (Confetti & Streamers) -->
-    <canvas id="partyCanvas" class="fixed inset-0 pointer-events-none z-40 hidden"></canvas>
-
-    <script>
-        const PALETTES = {
-            rainbow: ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff', '#ffc6ff'],
-            pastel: ['#f2c4ce', '#f5e6cc', '#d4ebb3', '#b8f2e6', '#bad7f2', '#e8c5ff', '#ffdfba', '#ffffba'],
-            bright: ['#ff0000', '#ff7f00', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#8b00ff', '#ff00ff'],
-            sparkely: ['#FFD700', '#FFF8DC', '#FFFACD', '#FAFAD2', '#FFEFD5', '#FFE4B5', '#FFD700', '#EEE8AA'],
-            shiny: ['#C0C0C0', '#E0E0E0', '#FFFFFF', '#A9A9A9', '#DCDCDC', '#F5F5F5', '#B0C4DE', '#E6E6FA'],
-            normal: ['#3366CC', '#DC3912', '#FF9900', '#109618', '#990099', '#0099C6', '#DD4477', '#66AA00'],
-            dark: ['#1A1A1A', '#2C3E50', '#8E44AD', '#27AE60', '#C0392B', '#D35400', '#7F8C8D', '#34495E'],
-            light: ['#ECF0F1', '#BDC3C7', '#DFE6E9', '#74B9FF', '#81ECEC', '#55EFC4', '#FFEAA7', '#FAB1A0']
-        };
-
-        class WheelSpinnerApp {
-            constructor() {
-                this.wheels = [];
-                this.groupSelection = new Set();
-                this.activeEditingId = null;
-                this.wheelToDeleteId = null;
-                this.isSidebarOpen = window.innerWidth >= 768;
-
-                this.initDOM();
-                this.initEventListeners();
-                this.render();
-            }
-
-            initDOM() {
-                this.sidebar = document.getElementById('sidebar');
-                this.sidebarToggle = document.getElementById('sidebarToggle');
-                this.wheelsGrid = document.getElementById('wheelsGrid');
-                this.initialView = document.getElementById('initialView');
-                this.initialClickCircle = document.getElementById('initialClickCircle');
-                this.sidebarWheelList = document.getElementById('sidebarWheelList');
-                this.wheelCountBadge = document.getElementById('wheelCountBadge');
-                this.addGroupBtn = document.getElementById('addGroupBtn');
-                this.sidebarAddWheel = document.getElementById('sidebarAddWheel');
-
-                // Modal Elements
-                this.modalOverlay = document.getElementById('modalOverlay');
-                this.modalTitle = document.getElementById('modalTitle');
-                this.modalCloseBtn = document.getElementById('modalCloseBtn');
-                this.modalCancelBtn = document.getElementById('modalCancelBtn');
-                this.modalSaveBtn = document.getElementById('modalSaveBtn');
-                this.deleteWheelBtn = document.getElementById('deleteWheelBtn');
-                this.wheelNameInput = document.getElementById('wheelNameInput');
-                this.colorPaletteSelect = document.getElementById('colorPaletteSelect');
-                this.spinDurationInput = document.getElementById('spinDurationInput');
-                this.durationVal = document.getElementById('durationVal');
-                this.rawItemsInput = document.getElementById('rawItemsInput');
-                this.itemCountBadge = document.getElementById('itemCountBadge');
-
-                // Delete Confirm
-                this.deleteConfirmModal = document.getElementById('deleteConfirmModal');
-                this.cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
-                this.confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
-
-                // Results Popup
-                this.resultsPopup = document.getElementById('resultsPopup');
-                this.resultsContent = document.getElementById('resultsContent');
-
-                // Party Canvas
-                this.partyCanvas = document.getElementById('partyCanvas');
-                this.ctxParty = this.partyCanvas.getContext('2d');
-            }
-
-            initEventListeners() {
-                this.sidebarToggle.addEventListener('click', () => {
-                    this.isSidebarOpen = !this.isSidebarOpen;
-                    this.updateSidebarState();
-                });
-
-                this.addGroupBtn.addEventListener('click', () => this.openModal());
-                this.sidebarAddWheel.addEventListener('click', () => this.openModal());
-                this.initialView.addEventListener('click', () => this.openModal());
-
-                this.modalCloseBtn.addEventListener('click', () => this.closeModal());
-                this.modalCancelBtn.addEventListener('click', () => this.closeModal());
-                this.modalOverlay.addEventListener('click', (e) => {
-                    if (e.target === this.modalOverlay) this.closeModal();
-                });
-
-                this.modalSaveBtn.addEventListener('click', () => this.saveWheelFromModal());
-                this.deleteWheelBtn.addEventListener('click', () => {
-                    if (this.activeEditingId) {
-                        this.wheelToDeleteId = this.activeEditingId;
-                        this.deleteConfirmModal.classList.remove('hidden');
-                    }
-                });
-
-                this.cancelDeleteBtn.addEventListener('click', () => {
-                    this.deleteConfirmModal.classList.add('hidden');
-                    this.wheelToDeleteId = null;
-                });
-
-                this.confirmDeleteBtn.addEventListener('click', () => {
-                    if (this.wheelToDeleteId) {
-                        this.deleteWheel(this.wheelToDeleteId);
-                        this.deleteConfirmModal.classList.add('hidden');
-                        this.closeModal();
-                        this.wheelToDeleteId = null;
-                    }
-                });
-
-                this.spinDurationInput.addEventListener('input', (e) => {
-                    this.durationVal.textContent = e.target.value;
-                });
-
-                document.addEventListener('click', (e) => {
-                    if (!this.resultsPopup.classList.contains('hidden') && !this.resultsPopup.contains(e.target)) {
-                        this.resultsPopup.classList.add('hidden');
-                    }
-                });
-
-                window.addEventListener('resize', () => {
-                    this.resizePartyCanvas();
-                });
-                this.resizePartyCanvas();
-            }
-
-            resizePartyCanvas() {
-                this.partyCanvas.width = window.innerWidth;
-                this.partyCanvas.height = window.innerHeight;
-            }
-
-            updateSidebarState() {
-                if (this.isSidebarOpen) {
-                    this.sidebar.classList.remove('-translate-x-full');
-                } else {
-                    this.sidebar.classList.add('-translate-x-full');
-                }
-            }
-
-            openModal() {
-                this.activeEditingId = null;
-                this.modalTitle.textContent = 'Create New Wheel';
-                this.wheelNameInput.value = '';
-                this.colorPaletteSelect.value = 'rainbow';
-                this.spinDurationInput.value = '4';
-                this.durationVal.textContent = '4';
-                this.rawItemsInput.value = 'Option 1\nOption 2\nOption 3\nOption 4';
-                this.deleteWheelBtn.classList.add('hidden');
-                this.modalOverlay.classList.remove('hidden');
-            }
-
-            openEditModal(wheelId) {
-                const wheel = this.wheels.find(w => w.id === wheelId);
-                if (!wheel) return;
-                this.activeEditingId = wheelId;
-                this.modalTitle.textContent = 'Edit Wheel';
-                this.wheelNameInput.value = wheel.name;
-                this.colorPaletteSelect.value = wheel.palette;
-                this.spinDurationInput.value = wheel.duration;
-                this.durationVal.textContent = wheel.duration;
-                this.rawItemsInput.value = wheel.items.map(i => i.text).join('\n');
-                this.deleteWheelBtn.classList.remove('hidden');
-                this.modalOverlay.classList.remove('hidden');
-            }
-
-            closeModal() {
-                this.modalOverlay.classList.add('hidden');
-                this.activeEditingId = null;
-            }
-
-            saveWheelFromModal() {
-                const name = this.wheelNameInput.value.trim();
-                const palette = this.colorPaletteSelect.value;
-                const duration = parseFloat(this.spinDurationInput.value);
-                const textLines = this.rawItemsInput.value.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-
-                if (textLines.length === 0) {
-                    alert('Please add at least one item to the wheel.');
-                    return;
-                }
-
-                const paletteColors = PALETTES[palette] || PALETTES.rainbow;
-
-                const items = textLines.map((text, idx) => ({
-                    id: Math.random().toString(36).substring(2, 9),
-                    text: text,
-                    color: paletteColors[idx % paletteColors.length]
-                }));
-
-                if (this.activeEditingId) {
-                    const wheel = this.wheels.find(w => w.id === this.activeEditingId);
-                    if (wheel) {
-                        wheel.name = name || 'Untitled Wheel';
-                        wheel.palette = palette;
-                        wheel.duration = duration;
-                        wheel.items = items;
-                    }
-                } else {
-                    const newWheel = {
-                        id: 'wheel_' + Math.random().toString(36).substring(2, 9),
-                        name: name || `Wheel ${this.wheels.length + 1}`,
-                        palette: palette,
-                        duration: duration,
-                        items: items,
-                        rotation: 0,
-                        isSpinning: false
-                    };
-                    this.wheels.push(newWheel);
-                }
-
-                this.closeModal();
-                this.render();
-            }
-
-            deleteWheel(id) {
-                this.wheels = this.wheels.filter(w => w.id !== id);
-                this.groupSelection.delete(id);
-                this.render();
-            }
-
-            spinWheel(wheelId) {
-                const wheel = this.wheels.find(w => w.id === wheelId);
-                if (!wheel || wheel.isSpinning) return;
-
-                const spinGroup = this.groupSelection.has(wheelId) && this.groupSelection.size > 1 
-                    ? Array.from(this.groupSelection).map(id => this.wheels.find(w => w.id === id)).filter(Boolean)
-                    : [wheel];
-
-                spinGroup.forEach(w => this.startSingleWheelSpin(w));
-            }
-
-            startSingleWheelSpin(wheel) {
-                if (wheel.isSpinning) {
-                    wheel.forceStop = true;
-                    return;
-                }
-
-                wheel.isSpinning = true;
-                wheel.forceStop = false;
-                this.render();
-
-                const startTime = performance.now();
-                const durationMs = wheel.duration * 1000;
-                const totalItems = wheel.items.length;
-                const arcSize = (Math.PI * 2) / totalItems;
-
-                const winningIndex = Math.floor(Math.random() * totalItems);
-                const targetSliceCenter = (winningIndex * arcSize) + (arcSize / 2);
-                const extraSpins = (5 + Math.floor(Math.random() * 5)) * Math.PI * 2;
-                const finalRotation = extraSpins + (Math.PI * 1.5 - targetSliceCenter);
-
-                const initialRotation = wheel.rotation;
-                const distance = finalRotation - (initialRotation % (Math.PI * 2));
-
-                const animate = (currentTime) => {
-                    const elapsed = currentTime - startTime;
-                    const progress = Math.min(elapsed / durationMs, 1);
-
-                    const easeOut = 1 - Math.pow(1 - progress, 3);
-                    wheel.rotation = initialRotation + (distance * easeOut);
-
-                    this.updateWheelCanvas(wheel.id);
-
-                    if (progress < 1 && !wheel.forceStop) {
-                        requestAnimationFrame(animate);
-                    } else {
-                        wheel.isSpinning = false;
-                        wheel.rotation = wheel.rotation % (Math.PI * 2);
-                        
-                        const normalizedRot = (Math.PI * 1.5 - wheel.rotation) % (Math.PI * 2);
-                        const positiveRot = (normalizedRot + Math.PI * 2) % (Math.PI * 2);
-                        const exactWinningIdx = Math.floor(positiveRot / arcSize) % totalItems;
-                        
-                        wheel.lastResult = wheel.items[exactWinningIdx].text;
-                        this.checkAllSpinsFinished();
-                        this.render();
-                    }
-                };
-
-                requestAnimationFrame(animate);
-            }
-
-            checkAllSpinsFinished() {
-                const activeSpinning = this.wheels.some(w => w.isSpinning);
-                if (!activeSpinning) {
-                    const finishedWheels = this.wheels.filter(w => w.lastResult);
-                    if (finishedWheels.length > 0) {
-                        this.showResultsPopup(finishedWheels);
-                        this.triggerPartyCelebration();
-                        finishedWheels.forEach(w => w.lastResult = null);
-                    }
-                }
-            }
-
-            showResultsPopup(finishedWheels) {
-                this.resultsContent.innerHTML = finishedWheels.map(w => `
-                    <div class="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3 flex justify-between items-center">
-                        <span class="text-xs font-semibold text-zinc-400">${escapeHtml(w.name)}</span>
-                        <span class="text-base font-bold text-indigo-300">${escapeHtml(w.lastResult)}</span>
-                    </div>
-                `).join('');
-                this.resultsPopup.classList.remove('hidden');
-            }
-
-            triggerPartyCelebration() {
-                this.partyCanvas.classList.remove('hidden');
-                const particles = [];
-                const colors = ['#ff0055', '#00ffcc', '#ffcc00', '#9900ff', '#ffffff', '#ff3300'];
-
-                for (let i = 0; i < 150; i++) {
-                    particles.push({
-                        x: Math.random() * window.innerWidth,
-                        y: window.innerHeight + 10,
-                        vx: (Math.random() - 0.5) * 8,
-                        vy: -Math.random() * 15 - 5,
-                        size: Math.random() * 8 + 4,
-                        color: colors[Math.floor(Math.random() * colors.length)],
-                        shape: Math.random() > 0.5 ? 'rect' : 'circle',
-                        angle: Math.random() * Math.PI,
-                        vAngle: (Math.random() - 0.5) * 0.2,
-                        gravity: 0.3
-                    });
-                }
-
-                let frame = 0;
-                const animateParty = () => {
-                    this.ctxParty.clearRect(0, 0, this.partyCanvas.width, this.partyCanvas.height);
-                    
-                    particles.forEach(p => {
-                        p.x += p.vx;
-                        p.y += p.vy;
-                        p.vy += p.gravity;
-                        p.angle += p.vAngle;
-
-                        this.ctxParty.save();
-                        this.ctxParty.translate(p.x, p.y);
-                        this.ctxParty.rotate(p.angle);
-                        this.ctxParty.fillStyle = p.color;
-
-                        if (p.shape === 'rect') {
-                            this.ctxParty.fillRect(-p.size/2, -p.size/2, p.size, p.size * 0.6);
-                        } else {
-                            this.ctxParty.beginPath();
-                            this.ctxParty.arc(0, 0, p.size/2, 0, Math.PI * 2);
-                            this.ctxParty.fill();
-                        }
-                        this.ctxParty.restore();
-                    });
-
-                    frame++;
-                    if (frame < 120) {
-                        requestAnimationFrame(animateParty);
-                    } else {
-                        this.ctxParty.clearRect(0, 0, this.partyCanvas.width, this.partyCanvas.height);
-                        this.partyCanvas.classList.add('hidden');
-                    }
-                };
-
-                animateParty();
-            }
-
-            render() {
-                if (this.wheels.length === 0) {
-                    this.initialView.classList.remove('hidden');
-                    this.wheelsGrid.classList.add('hidden');
-                } else {
-                    this.initialView.classList.add('hidden');
-                    this.wheelsGrid.classList.remove('hidden');
-                }
-
-                this.wheelCountBadge.textContent = this.wheels.length;
-
-                this.sidebarWheelList.innerHTML = this.wheels.map((w, idx) => `
-                    <div class="flex items-center justify-between p-2.5 bg-zinc-900 hover:bg-zinc-800/80 rounded-xl cursor-pointer transition border border-zinc-800/50 group" onclick="app.spinWheel('${w.id}')">
-                        <div class="flex items-center space-x-3 overflow-hidden">
-                            <span class="text-xs font-bold text-zinc-500">${idx + 1}</span>
-                            <span class="text-sm font-medium text-zinc-200 truncate">${escapeHtml(w.name)}</span>
-                        </div>
-                        <button class="text-xs text-indigo-400 opacity-0 group-hover:opacity-100 transition px-2 py-1 bg-indigo-600/20 rounded">Spin</button>
-                    </div>
-                `).join('');
-
-                this.wheelsGrid.innerHTML = this.wheels.map(w => {
-                    const isInGroup = this.groupSelection.has(w.id);
-                    return `
-                        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex flex-col items-center relative shadow-xl group overflow-visible" id="wheel-card-${w.id}">
-                            <div class="absolute -top-10 inset-x-4 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-1.5 flex justify-between items-center opacity-0 group-hover:opacity-100 group-hover:-top-12 transition-all duration-300 banner-slide shadow-lg z-10" id="banner-${w.id}">
-                                <span class="text-xs font-bold text-zinc-200 truncate">${escapeHtml(w.name)}</span>
-                                <div class="flex items-center space-x-2">
-                                    <button onclick="app.openEditModal('${w.id}')" class="text-xs text-zinc-400 hover:text-white px-2 py-0.5 bg-zinc-700 rounded">Edit</button>
-                                </div>
-                            </div>
-
-                            <button onclick="app.toggleGroup('${w.id}')" class="absolute -left-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg text-xs font-bold shadow-lg transition z-10 ${isInGroup ? 'bg-indigo-600 text-white' : 'bg-zinc-800 text-zinc-400 hover:text-white'}">
-                                Group
-                            </button>
-
-                            <div class="absolute top-2 z-20 transition-all duration-300 ${w.isSpinning ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}">
-                                <div class="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[16px] border-t-yellow-400 filter drop-shadow-md"></div>
-                            </div>
-
-                            <div class="canvas-container cursor-pointer my-4" onclick="app.spinWheel('${w.id}')">
-                                <canvas id="canvas-${w.id}" width="280" height="280" class="rounded-full shadow-2xl transition transform hover:scale-[1.02]"></canvas>
-                            </div>
-
-                            <div class="w-full flex justify-between items-center mt-2 px-2">
-                                <span class="text-xs font-medium text-zinc-400 truncate max-w-[180px]">${escapeHtml(w.name)}</span>
-                                <button onclick="app.spinWheel('${w.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition shadow-md shadow-indigo-600/30">
-                                    ${w.isSpinning ? 'Stop!' : 'Spin'}
-                                </button>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-                this.wheels.forEach(w => this.updateWheelCanvas(w.id));
-            }
-
-            toggleGroup(wheelId) {
-                if (this.groupSelection.has(wheelId)) {
-                    this.groupSelection.delete(wheelId);
-                } else {
-                    this.groupSelection.add(wheelId);
-                }
-                this.render();
-            }
-
-            updateWheelCanvas(wheelId) {
-                const wheel = this.wheels.find(w => w.id === wheelId);
-                if (!wheel) return;
-
-                const canvas = document.getElementById(`canvas-${wheelId}`);
-                if (!canvas) return;
-
-                const ctx = canvas.getContext('2d');
-                const width = canvas.width;
-                const height = canvas.height;
-                const radius = width / 2 - 10;
-                const center = width / 2;
-
-                ctx.clearRect(0, 0, width, height);
-
-                const totalItems = wheel.items.length;
-                const arcSize = (Math.PI * 2) / totalItems;
-
-                ctx.save();
-                ctx.translate(center, center);
-                ctx.rotate(wheel.rotation);
-
-                wheel.items.forEach((item, idx) => {
-                    const startAngle = idx * arcSize;
-                    const endAngle = startAngle + arcSize;
-
-                    ctx.beginPath();
-                    ctx.moveTo(0, 0);
-                    ctx.arc(0, 0, radius, startAngle, endAngle);
-                    ctx.closePath();
-
-                    ctx.fillStyle = item.color;
-                    ctx.fill();
-                    ctx.strokeStyle = '#000000';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-
-                    ctx.save();
-                    ctx.rotate(startAngle + arcSize / 2);
-                    ctx.textAlign = 'right';
-                    ctx.fillStyle = '#000000';
-                    ctx.font = 'bold 13px sans-serif';
-                    ctx.fillText(truncateText(item.text, 16), radius - 20, 5);
-                    ctx.restore();
-                });
-
-                ctx.restore();
-
-                ctx.beginPath();
-                ctx.arc(center, center, 18, 0, Math.PI * 2);
-                ctx.fillStyle = '#18181b';
-                ctx.fill();
-                ctx.lineWidth = 4;
-                ctx.strokeStyle = '#27272a';
-                ctx.stroke();
-            }
-        }
-
-        function truncateText(str, n) {
-            return (str.length > n) ? str.substr(0, n-1) + '…' : str;
-        }
-
-        function escapeHtml(text) {
-            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
-            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
-        }
-
-        // Initialize App instance globally
-        const app = new WheelSpinnerApp();
-
-        setInterval(() => {
-            app.wheels.forEach(w => {
-                const banner = document.getElementById(`banner-${w.id}`);
-                if (banner && Math.random() < 0.33) {
-                    banner.classList.add('wiggle-anim');
-                    setTimeout(() => banner.classList.remove('wiggle-anim'), 400);
-                }
-            });
-        }, 1000);
-    </script>
-</body>
+    <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+    <canvas id="party" aria-hidden="true"></canvas>
+    <div id="notice" role="status" hidden></div>
+    <input type="file" id="file" accept=".json,application/json" hidden />
+  </body>
 </html>
